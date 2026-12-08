@@ -2,11 +2,12 @@
 
 ## 0.3.16
 
+This release is focused on generators. We have a family of functions for generating random strings, and for filtering random functions. Two new generators allow you to run generators on each node in a test, and to stamp a node field on invocations. Combined nemeses can rotate through mixtures of faults over time. Roles can restrict generators and nemesis packages.
+
 ### Bugfixes
 
-- `checker.plot`: better errors when histories are empty
-- `nemesis.combined/package-gen` now issues a delay, rather than a sleep, which shortens the wait time at the end of a test
 - `tests.cycle`'s final generator now reads every key, rather than missing the maximum and final batches
+- `nemesis.combined/package-gen` now issues a delay, rather than a sleep, which shortens the wait time at the end of a test
 
 ### API Changes
 
@@ -34,6 +35,7 @@
 - `generator/sleep`: better error messages when you don't provide a numeric argument
 - `os.debian` installs `less` and `colorized-logs` by default; we use them all the time
 - ` cli/parse-comma-separated-kws`: a utility we use all the time in argument parsing
+- `checker.plot`: better errors when histories are empty
 - clojure 1.12.7
 - tools.logging 1.3.2
 - jepsen.generator 0.1.9
