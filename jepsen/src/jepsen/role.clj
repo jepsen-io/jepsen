@@ -232,6 +232,27 @@
   (warn "DEPRECATED. jepsen.role/restrict-client turned out to be a bad idea; use jepsen.role/restrict-generator instead. While restrict-client is still here for compatibility, it will silently cause `gen/each-node` and `gen/with-node` to map operations to the wrong nodes.")
   (RestrictedClient. role client))
 
+(defrecord RestrictedClient2 [role client]
+  client/Client
+  (open! [this test node]
+    (let [role-nodes  (nodes test role)
+          _           (assert (pos? (count role-nodes))
+                              (str "No nodes for role " (pr-str role)
+                                   " (roles are " (pr-str (:roles test))))]
+      (if (some #{node} role-nodes)
+        (client/open! client test node)
+        client/noop))))
+
+(defn restrict-client-2
+  "This is the new restrict-client. It takes a role and a client, and returns a
+  client which, when opened, only opens the client when the node belongs to
+  that role. Otherwise, open returns a noop client.
+
+  We'll rename this in the next major release, once restrict-client's
+  deprecation is done."
+  [role client]
+  (RestrictedClient2. role client))
+
 (defrecord RestrictedNemesis [role     ; e.g. :storage
                               barriers ; Atom of role -> CyclicBarrier
                               nemesis] ; Inner nemesis
