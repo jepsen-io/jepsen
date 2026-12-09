@@ -25,8 +25,21 @@
           "Called to set up database state for testing.")
   (invoke! [client test operation]
            "Apply an operation to the client, returning an operation to be
-           appended to the history. For multi-stage operations, the client may
-           reach into the test and conj onto the history atom directly.")
+           appended to the history. This operation should be of type :ok (for a
+           definite success), :fail (for a definite failure, or :info, if the
+           client is unsure whether the operation took place. Throwing an
+           exception is treated as :info.
+
+           You can assoc an arbitrary :error value onto the completion
+           operation if you'd like to indicate the reason for a :fail or :info.
+
+           When a completion operation is :info, that process will never be
+           invoked again. You can also add return an operation like {... :type
+           :fail, :end-process? true} to indicate that the process should not
+           be re-used. This can be helpful when you know there was a definite
+           failure, but also want Jepsen to open a fresh Client for the next
+           invocation by that worker thread.")
+
   (teardown! [client test]
            "Tear down database state when work is complete."))
 
