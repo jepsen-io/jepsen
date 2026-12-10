@@ -4,12 +4,18 @@
             [jepsen [control :as c]]
             [jepsen.control.net :as cn]))
 
+(def google-ips
+  #{"8.8.8.8" "8.8.4.4"})
+
+(def google-dns
+  "dns.google")
+
 (deftest ip-by-local-dns-test
-  (is (= "72.14.179.192" (cn/ip-by-local-dns "aphyr.com"))))
+  (is (google-ips (cn/ip-by-local-dns google-dns))))
 
 (deftest ^:integration ip-by-remote-getent-test
   (c/on "n1"
-    (is (= "72.14.179.192" (cn/ip-by-remote-getent "aphyr.com")))))
+    (is (google-ips (cn/ip-by-remote-getent google-dns)))))
 
 (deftest ip-test
-  (is (= "72.14.179.192" (cn/ip "aphyr.com"))))
+  (is (google-ips (cn/ip google-dns))))
