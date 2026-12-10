@@ -514,6 +514,15 @@
          (catch RuntimeException e
            false))))
 
+(defn process-running?
+  "Given a process name, returns true if the process is running, or false if
+  it's not."
+  [bin-name]
+  (try+ (c/su (c/exec :pgrep bin-name))
+        true
+        (catch [:type :jepsen.control/nonzero-exit] e
+          false)))
+
 (defn signal!
   "Sends a signal to a named process by signal number or name."
   [process-name signal]
