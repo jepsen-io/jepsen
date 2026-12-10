@@ -99,6 +99,27 @@
 
     (teardown! [this test])))
 
+(defn db-start-fault-gen
+  "Takes an options map for db-generators, with :db, :faults, :kill, etc, and a
+  fault like :kill or :pause. Returns a generator function which takes a test
+  and generator context, and returns an operation like {:type :info, :f fault,
+  :value :majority}, based on (:targets (:kill opts)), or (node-specs db)."
+  [opts fault]
+  (fn [{:keys [nodes] :as test} ctx]
+    (let [targets (:targets (:kill opts) (node-specs (:db test)))
+          targets (case (count nodes)
+                    ; Weird, but sure, why not
+                    0 [:all]
+                    ; This is the only option that makes sense
+                    1 [:all]
+                    ; With two nodes, no sense in targeting minorities; they'd
+                    ; never do anything.
+                    2 (remove #{:minority :minority-third} targets)
+                    ; Otherwise more targets are OK
+                    targets)
+          target (rand/nth (vec targets))]
+      {:type :info, :f fault, :value target})))
+
 (defn db-generators
   "A map with a :generator and a :final-generator for DB-related operations.
   Options are from nemesis-package."
@@ -108,24 +129,16 @@
         kill?  (and (satisfies? db/Process db) (contains? faults :kill))
         pause? (and (satisfies? db/Pause   db) (contains? faults :pause))
 
-        ; Lists of possible specifications for nodes to kill/pause
-        kill-targets  (vec (:targets (:kill opts)  (node-specs db)))
-        pause-targets (vec (:targets (:pause opts) (node-specs db)))
-
         ; Starts and kills
         start  {:type :info, :f :start, :value :all}
-        kill   (fn [_ _] {:type   :info
-                          :f      :kill
-                          :value  (rand/nth kill-targets)})
+        kill   (db-start-fault-gen opts :kill)
 
         ; Pauses and resumes
         resume {:type :info, :f :resume, :value :all}
-        pause  (fn [_ _] {:type   :info
-                          :f      :pause
-                          :value  (rand/nth pause-targets)})
+        pause  (db-start-fault-gen opts :pause)
 
         ; Flip-flop generators
-        kill-start (gen/flip-flop kill (gen/repeat start))
+        kill-start   (gen/flip-flop kill (gen/repeat start))
         pause-resume (gen/flip-flop pause (gen/repeat resume))
 
         ; Automatically generate nemesis failure modes based on what the DB
@@ -310,12 +323,11 @@
   [opts]
   (let [needed?   ((:faults opts) :packet)
         db        (:db opts)
-        targets   (vec (:targets (:packet opts) (node-specs db)))
         behaviors (:behaviors (:packet opts) [{}])
-        start     (fn start [_ _]
-                    {:type  :info
-                     :f     :start-packet
-                     :value [(rand/nth targets) (rand/nth behaviors)]})
+        start     (gen/map (fn add-behavior [op]
+                             (assoc op :value [(:value op) ; node
+                                               (rand/nth behaviors)]))
+                           (db-start-fault-gen opts :packet))
         stop      {:type  :info
                    :f     :stop-packet
                    :value nil}
@@ -340,9 +352,14 @@
                              :bump-clock            :bump}
                             (nt/clock-nemesis)})
         db (:db opts)
-        target-specs (:targets (:clock opts) (node-specs db))
-        targets (fn [test] (db-nodes test db
-                                     (some-> target-specs seq rand/nth)))
+        ; A little weird: we have this logic in db-start-fault-gen, but it's a
+        ; full generator. We'll wrap it in a little function to turn its ops
+        ; into nodes, which nemesis.time will then turn *back* into ops.
+        target-specs-gen (db-start-fault-gen opts :clock)
+        targets (fn targets [test]
+                  (->> (target-specs-gen test nil)
+                       :value
+                       (db-nodes test db)))
         clock-gen (gen/phases
                     {:type :info, :f :check-offsets}
                     (gen/mix [(nt/reset-gen-select  targets)
