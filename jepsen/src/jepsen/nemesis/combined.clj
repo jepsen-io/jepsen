@@ -325,7 +325,8 @@
         db        (:db opts)
         behaviors (:behaviors (:packet opts) [{}])
         start     (gen/map (fn add-behavior [op]
-                             (assoc op :value [(:value op) ; node
+                             (assoc op :f :start-packet
+                                       :value [(:value op) ; node
                                                (rand/nth behaviors)]))
                            (db-start-fault-gen opts :packet))
         stop      {:type  :info
