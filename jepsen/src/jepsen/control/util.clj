@@ -518,7 +518,7 @@
   "Given a process name, returns true if the process is running, or false if
   it's not."
   [bin-name]
-  (try+ (c/su (c/exec :pgrep bin-name))
+  (try+ (su (exec :pgrep bin-name))
         true
         (catch [:type :jepsen.control/nonzero-exit] e
           false)))
