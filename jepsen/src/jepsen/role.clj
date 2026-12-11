@@ -142,15 +142,20 @@
 
   db/Primary
   (primaries [db test]
-    ; Call for each role, then combine
-    (->> (:roles test)
-         keys
-         (mapcat (fn [role]
-                   (let [db   (:db (get dbs role))
-                         test (restrict-test barriers role test)]
-                     (when (satisfies? db/Primary db)
-                       (db/primaries db test)))))
-         (into [])))
+    (let [test-nodes (set (:nodes test))]
+      ; Call for each role, then combine
+      (->> (:roles test)
+           (mapcat (fn [[role nodes]]
+                     ; When you ask a database for primaries, you might be a
+                     ; restricted nemesis asking in the context of a specific
+                     ; role. When that happens, you'll provide a test map with
+                     ; a restricted set of nodes. We *only* want those roles!
+                     (when (some test-nodes nodes)
+                       (let [db (:db (get dbs role))]
+                         (when (satisfies? db/Primary db)
+                           (let [test (restrict-test barriers role test)]
+                             (db/primaries db test)))))))
+           (into []))))
 
   ; Setup-primary! always uses the first node; we do that for each role
   ; independently iff they support Primary.
