@@ -2570,7 +2570,7 @@
         max-offsets (atom (sorted-map))]
     (-> workload
         ; We don't use the Elle max-key tracker.
-        (dissoc :wrap-gen)
+        (dissoc :wrap-generator)
         (merge (select-keys opts [:crash-clients?
                                   :crash-client-interval
                                   :sub-via
