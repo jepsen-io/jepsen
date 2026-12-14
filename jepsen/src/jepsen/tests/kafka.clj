@@ -2569,6 +2569,8 @@
                           :max-txn-length (if (:txn? opts) 4 1)))
         max-offsets (atom (sorted-map))]
     (-> workload
+        ; We don't use the Elle max-key tracker.
+        (dissoc :wrap-gen)
         (merge (select-keys opts [:crash-clients?
                                   :crash-client-interval
                                   :sub-via
