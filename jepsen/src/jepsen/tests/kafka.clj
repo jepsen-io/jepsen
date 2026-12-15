@@ -2576,7 +2576,7 @@
                                   :sub-via
                                   :txn?]))
         (assoc :checker         (checker)
-               :final-generator (gen/each-node (final-polls max-offsets))
+               :final-generator (gen/each-process (final-polls max-offsets))
                :generator       (gen/any
                                   (crash-client-gen opts)
                                   (->> (:generator workload)
