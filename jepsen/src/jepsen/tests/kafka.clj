@@ -1678,7 +1678,7 @@
             ; What are the most recent offsets we know exist?
             (let [known-offsets (op->max-offsets op)]
               (reduce
-                (fn [expired [k known-offset]]
+                (fn per-offset [expired [k known-offset]]
                   ; For this particulary key, we know this offset exists.
                   ; Therefore we *also* know every lower offset should
                   ; exist. We zip backwards, filling in offsets with the
@@ -2467,6 +2467,7 @@
   []
   (reify checker/Checker
     (check [this test history opts]
+      (h/ensure-pair-index history)
       (let [dir (store/path! test)
             ; Analyze history
             {:keys [errors
