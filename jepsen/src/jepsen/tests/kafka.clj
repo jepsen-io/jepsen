@@ -1280,7 +1280,9 @@
       (recur errors
              (if (#{:invoke :fail} (:type op))
                last-reads
-               (select-keys last-reads (:value op))))
+               (if (:seek-to-beginning? op)
+                 {}
+                 (select-keys last-reads (:value op)))))
 
       (:txn, :poll)
       (let [reads (op-reads op)
