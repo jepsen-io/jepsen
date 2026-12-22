@@ -44,7 +44,9 @@
             [jonase/eastwood "0.3.10"]]
   :jvm-opts ["-Xmx32g"
              "-Djava.awt.headless=true"
-             "-server"]
+             "-server"
+             ; For SSH JNA
+             "--enable-native-access=ALL-UNNAMED"]
   :test-selectors {:default (fn [m]
                               (not (or (:perf m)
                                        (:logging m)
