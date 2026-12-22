@@ -2082,6 +2082,8 @@
 
 (defrecord WWExplainer [writer-of version-orders]
   elle/DataExplainer
+  (priority [_] 100)
+
   (explain-pair-data [_ a b]
     (->> (for [[k vs] (op-writes b)
                v2 vs]
@@ -2106,6 +2108,7 @@
 ; things.
 (defrecord NeverExplainer []
   elle/DataExplainer
+  (priority [_] 0)
   (explain-pair-data [_ a b] nil)
   (render-explanation [_ _ _ _] nil))
 
@@ -2138,6 +2141,8 @@
 
 (defrecord WRExplainer [writer-of op-reads]
   elle/DataExplainer
+  (priority [_] 90)
+
   (explain-pair-data [_ a b]
     (->> (for [[k vs] (op-reads b)
                v vs]
