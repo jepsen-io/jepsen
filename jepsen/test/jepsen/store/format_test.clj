@@ -127,7 +127,11 @@
   (with-open [h (open file)]
     ; Just to mess with offsets
     (write-block-index! h)
-    (let [w (big-vector-block-writer! h 5)]
+    ; A little arbitrary; we're choosing a very small number of records per
+    ; chunk, but a very large byte limit. This way we stress cross-chunk
+    ; operations, but can also make sure we're handling gigabyte-scale buffers
+    ; OK.
+    (let [w (big-vector-block-writer! h 5 big-vector-chunk-bytes)]
       (reduce append-to-big-vector-block! w v)
       (.close w)
       (:block-id w))))
@@ -226,7 +230,7 @@
       (.append sb2 s1))
     (str sb2)))
 
-(deftest ^:focus ^:slow big-big-vector-test
+(deftest ^:slow big-big-vector-test
   ; This makes sure you can't blow up a single BigVector chunk
   (let [; A 128 MB string
         size   (* 1024 1024 128)

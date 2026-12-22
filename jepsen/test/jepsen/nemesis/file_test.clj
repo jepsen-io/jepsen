@@ -699,7 +699,7 @@
         (is (= 1 (equal-p (:corrupted buffers)
                           (:corrupted buffers'))))))))
 
-(deftest ^:focus snapshot-test
+(deftest snapshot-test
   (checking "basic" test-n
             [opts chunk-opts]
             (snapshot-test- opts)))

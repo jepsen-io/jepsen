@@ -263,7 +263,7 @@
            (org.fressian.handlers WriteHandler
                                   ReadHandler)))
 
-(def magic
+(def ^{:tag 'String, :const true} magic
   "The magic string at the start of Jepsen files."
   "JEPSEN")
 
@@ -271,7 +271,7 @@
   "Bytes it takes to store the magic string."
   (count magic))
 
-(def magic-offset
+(def ^{:tag 'long, :const true} magic-offset
   "Where the magic is written"
   0)
 
@@ -283,7 +283,7 @@
   Version 1 added support for FressianStream and BigVector blocks."
   1)
 
-(def version-size
+(def ^{:tag 'long, :const true} version-size
   "Bytes it takes to store a version."
   4)
 
@@ -291,11 +291,11 @@
   "Where in the file the version begins"
   (+ magic-offset magic-size))
 
-(def block-id-size
+(def ^{:tag 'long, :const true} block-id-size
   "How many bytes per block ID?"
   4)
 
-(def block-offset-size
+(def ^{:tag 'long, :const true} block-offset-size
   "How many bytes per block offset address?"
   8)
 
@@ -309,20 +309,20 @@
 
 ;; Block Headers
 
-(def block-len-size
+(def ^{:tag 'long, :const true} block-len-size
   "How long is the length prefix for a block?"
   8)
 
-(def block-len-offset
+(def ^{:tag 'long, :const true} block-len-offset
   "Where do we write a block length in a block header?"
   0)
 
-(def ^{:tag 'long} block-len-max
+(def ^{:tag 'long, :const true} block-len-max
   "What's the largest possible block length? We allocate a direct byte buffer
   for each block, which means a maximum size of MAX_INT."
-  (long Integer/MAX_VALUE))
+  2147483647)
 
-(def block-checksum-size
+(def ^{:tag 'long, :const true} block-checksum-size
   "How long is the checksum for a block?"
   4)
 
@@ -330,7 +330,7 @@
   "Where do we write a checksum in the block header?"
   (+ block-len-offset block-len-size))
 
-(def block-type-size
+(def ^{:tag 'long, :const true} block-type-size
   "How long is the type for a block?"
   16)
 
@@ -350,33 +350,38 @@
   "A map of block types to integer codes."
   (->> short->block-type (map (juxt val key)) (into {})))
 
-(def block-header-size
+(def ^{:tag 'long} block-header-size
   "How long is a block header?"
-  (+ block-len-size block-checksum-size block-type-size))
+  (long (+ block-len-size block-checksum-size block-type-size)))
 
-(def big-vector-count-size
+(def ^{:tag 'long, :const true} big-vector-count-size
   "How many bytes do we use to store a bigvector's count?"
   8)
 
-(def big-vector-index-size
+(def ^{:tag 'long, :const true} big-vector-index-size
   "How many bytes do we use to store a bigvector element's index?"
   8)
 
 ;; Perf tuning
 
-(def large-region-size
+(def ^{:tag 'long, :const true} large-region-size
   "How big does a file region have to be before we just mmap it instead of
   doing file reads?"
-  (* 1024 1024)) ; 1M
+  1048576) ; 1M
 
-(def fressian-buffer-size
+(def ^{:tag 'long, :const true} fressian-buffer-size
   "How many bytes should we buffer before writing Fressian data to disk?"
   16384) ; 16K
 
-(def big-vector-chunk-size
+(def ^{:tag 'long, :const true} big-vector-chunk-size
   "How many elements should we write to a chunk of a BigVector before starting
   a new one?"
   16384)
+
+(def ^{:tag 'long, :const true} big-vector-chunk-bytes
+  "How many bytes should we write to a chunk of a BigVector before starting a
+  new one?"
+  1073741824) ; 1 GB
 
 (defrecord BlockRef [^int id])
 
@@ -1106,56 +1111,63 @@
 
 (defn big-vector-block-writer-worker!
   "Loop which writes values from a BigVectorBlockWriter's queue to disk."
-  [handle block-id elements-per-chunk ^BlockingQueue queue]
-  (try
-    (loop [; Number of elements written to completed blocks. We use
-           ; this for the initial block index of each streaming
-           ; block.
-           completed-count 0
-           ; How many elements have we written to the current,
-           ; uncompleted chunk?
-           uncompleted-count 0
-           ; Vector of [initial-index block-id] chunks
-           chunks []
-           ; Streaming block writer for current chunk
-           ^Closeable chunk-writer
-           (fressian-stream-block-writer! handle)]
-      ; Write elements
-      (let [element (.take queue)]
-        (if (= ::finished element)
-          ; Wrap up!
-          (do (.close chunk-writer)
-              (let [chunks (conj chunks [completed-count
-                                         (:block-id chunk-writer)])]
-                (write-big-vector-block! handle
-                                         block-id
-                                         (+ completed-count uncompleted-count)
-                                         chunks)
-                (write-block-index! handle)))
-          ; Write element
-          (if (< uncompleted-count elements-per-chunk)
-            ; Room in this chunk
-            (do (append-to-fressian-stream-block! chunk-writer element)
-                (recur completed-count
-                       (inc uncompleted-count)
-                       chunks
-                       chunk-writer))
-            ; Chunk full; seal and start a fresh one
+  [handle block-id
+   elements-per-chunk
+   bytes-per-chunk
+   ^BlockingQueue queue]
+  (let [elements-per-chunk (long elements-per-chunk)
+        bytes-per-chunk    (long bytes-per-chunk)]
+    (try
+      (loop [; Number of elements written to completed blocks. We use
+             ; this for the initial block index of each streaming
+             ; block.
+             completed-count 0
+             ; How many elements have we written to the current,
+             ; uncompleted chunk?
+             uncompleted-count 0
+             ; Vector of [initial-index block-id] chunks
+             chunks []
+             ; Streaming block writer for current chunk
+             ^FressianStreamBlockWriter chunk-writer
+             (fressian-stream-block-writer! handle)]
+        ; Write elements
+        (let [element (.take queue)]
+          (if (= ::finished element)
+            ; Wrap up!
             (do (.close chunk-writer)
                 (let [chunks (conj chunks [completed-count
-                                           (:block-id chunk-writer)])
-                      completed-count (+ completed-count uncompleted-count)]
+                                           (:block-id chunk-writer)])]
                   (write-big-vector-block! handle
                                            block-id
-                                           completed-count
+                                           (+ completed-count uncompleted-count)
                                            chunks)
-                  (write-block-index! handle)
-                  (let [writer' (fressian-stream-block-writer! handle)]
-                    (append-to-fressian-stream-block! writer' element)
-                    (recur completed-count 1 chunks writer'))))))))
-    (catch Throwable t
-      (warn t "Big vector block writer crashed!")
-      (throw t))))
+                  (write-block-index! handle)))
+            ; Write element
+            (if (and (< uncompleted-count elements-per-chunk)
+                     (< (.. chunk-writer file-offset-output-stream bytesWritten)
+                        bytes-per-chunk))
+              ; Room in this chunk
+              (do (append-to-fressian-stream-block! chunk-writer element)
+                  (recur completed-count
+                         (inc uncompleted-count)
+                         chunks
+                         chunk-writer))
+              ; Chunk full; seal and start a fresh one
+              (do (.close chunk-writer)
+                  (let [chunks (conj chunks [completed-count
+                                             (:block-id chunk-writer)])
+                        completed-count (+ completed-count uncompleted-count)]
+                    (write-big-vector-block! handle
+                                             block-id
+                                             completed-count
+                                             chunks)
+                    (write-block-index! handle)
+                    (let [writer' (fressian-stream-block-writer! handle)]
+                      (append-to-fressian-stream-block! writer' element)
+                      (recur completed-count 1 chunks writer'))))))))
+      (catch Throwable t
+        (warn t "Big vector block writer crashed!")
+        (throw t)))))
 
 (defn big-vector-block-writer!
   "Takes a handle, a optional block ID, and the maximum number of elements per
@@ -1170,9 +1182,11 @@
   and IO. Appends to the writer are transferred to the IO thread via a
   queue; the IO thread then writes them to disk. Closing the
   writer blocks until the transfer queue is exhausted."
-  ([handle elements-per-chunk]
-   (big-vector-block-writer! handle (new-block-id! handle) elements-per-chunk))
-  ([handle block-id elements-per-chunk]
+  ([handle elements-per-chunk bytes-per-chunk]
+   (big-vector-block-writer! handle (new-block-id! handle)
+                             elements-per-chunk
+                             bytes-per-chunk))
+  ([handle block-id ^long elements-per-chunk, ^long bytes-per-chunk]
    ; The queue here is twice the size of a chunk--we don't want to sprint ahead
    ; of the writer *too* far, but we definitely need to buffer at least a full
    ; chunk while the previous chunk is being sealed off.
@@ -1182,6 +1196,7 @@
                     (big-vector-block-writer-worker! handle
                                                      block-id
                                                      elements-per-chunk
+                                                     bytes-per-chunk
                                                      queue)))]
      (BigVectorBlockWriter. block-id queue worker))))
 
@@ -1350,14 +1365,16 @@
   BigVectorBlockWriter for writing operations to the history. Append elements
   using `append-to-big-vector-block!`, and .close the writer when done."
   ([handle test]
-   (test-history-writer! handle test big-vector-chunk-size))
-  ([handle test chunk-size]
+   (test-history-writer! handle test
+                         big-vector-chunk-size big-vector-chunk-bytes))
+  ([handle test ^long chunk-size ^long chunk-bytes]
    (let [history-id  (::history-id (meta test))
          _           (assert+ (integer? history-id)
                               {:type ::no-history-id-in-meta})]
      (big-vector-block-writer! handle
                                history-id
-                               chunk-size))))
+                               chunk-size
+                               chunk-bytes))))
 
 (defn write-test-with-history!
   "Takes a handle and a test created with write-initial-test!, and writes it
