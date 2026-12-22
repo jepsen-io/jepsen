@@ -142,12 +142,11 @@
 
   ## BigVector (Type 5)
 
-  Histories are chonky boys. 100K operations (each a map) are common, and it's
-  conceivable we might want to work with histories of tens of millions of
-  operations. We also want to write them incrementally, so that we can recover
-  from crashes. It's also nice to be able to deserialize small bits of the
-  history, or to reduce over it in parallel. To do this, we need a streaming
-  format for large vectors.
+  Histories are chonky boys. 100K operations (each a map) are common, and we
+  may run tests of up to a billion ops. We also want to write them
+  incrementally, so that we can recover from crashes. It's also nice to be able
+  to deserialize small bits of the history, or to reduce over it in parallel.
+  To do this, we need a streaming format for large vectors.
 
   We write each chunk of the vector as a separate block. Then we refer to those
   chunks with a BigVector, which stores some basic metadata about the vector as
@@ -317,6 +316,11 @@
 (def block-len-offset
   "Where do we write a block length in a block header?"
   0)
+
+(def ^{:tag 'long} block-len-max
+  "What's the largest possible block length? We allocate a direct byte buffer
+  for each block, which means a maximum size of MAX_INT."
+  (long Integer/MAX_VALUE))
 
 (def block-checksum-size
   "How long is the checksum for a block?"
@@ -595,12 +599,21 @@
 
 (defn block-header-length
   "Fetches the length of a block header."
-  [^ByteBuffer header]
-  (.getLong header block-len-offset))
+  ^long [^ByteBuffer header]
+  (let [length (.getLong header block-len-offset)]
+    (assert+ (<= length block-len-max)
+             {:type   ::block-too-long
+              :max    block-len-max
+              :length length})
+    length))
 
 (defn set-block-header-length!
   "Sets the length in a block header. Returns the block header."
-  [^ByteBuffer buf length]
+  [^ByteBuffer buf ^long length]
+  (assert+ (<= length block-len-max)
+           {:type   ::block-too-long
+            :max    block-len-max
+            :length length})
   (.putLong buf block-len-offset length))
 
 (defn block-header-checksum

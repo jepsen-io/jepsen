@@ -1,12 +1,14 @@
 (ns jepsen.store.format-test
   (:require [byte-streams :as bs]
             [clojure [pprint :refer [pprint]]
+                     [string :as str]
                      [test :refer :all]]
             [clojure.core.reducers :as r]
             [clojure.java.io :as io]
             [clojure.tools.logging :refer [info warn]]
             [jepsen.store.format :refer :all]
             [jepsen [history :as h]
+                    [random :as rand]
                     [store :as store]]
             [clj-commons.slingshot :refer [try+ throw+]]))
 
@@ -211,6 +213,42 @@
     (check-big-vector! [:a :b :c :d :e :f]))
   (testing "128"
     (check-big-vector! (vec (range 128)))))
+
+(defn big-string
+  "Makes a big string of approximately this many bytes"
+  [^long max-bytes]
+  (let [sb1 (StringBuilder.)
+        _ (dotimes [i 100]
+            (.append sb1 (str (rand/long))))
+        s1 (str sb1)
+        sb2 (StringBuilder.)]
+    (while (< (.length sb2) max-bytes)
+      (.append sb2 s1))
+    (str sb2)))
+
+(deftest ^:focus ^:slow big-big-vector-test
+  ; This makes sure you can't blow up a single BigVector chunk
+  (let [; A 128 MB string
+        size   (* 1024 1024 128)
+        s      (big-string size)
+        ; Lower and upper bounds for us to cut the string up into pieces
+        lower  (/ size 128)
+        upper  (- size lower)
+        ; Slicing up strings is a lot faster than generating them. We do need
+        ; different strings though, to avoid Fressian caching them.
+        gen-str (fn gen-str []
+                  (subs s (rand/long 0 lower)
+                        (rand/long upper size)))
+        gen-op (fn gen-op [i]
+                 {:type "test"
+                  :n (bigint (rand/long))
+                  :m (bigdec (rand/double))
+                  ; Sixteen of these ~100MB strings is about 1.6 GB
+                  :strs (vec (repeatedly 16 gen-str))})
+        ; We just need three of these ops to blow out the MAX_INT byte limit on
+        ; a chunk
+        ops (->> (range 3) (pmap gen-op) vec)]
+    (check-big-vector! ops)))
 
 (deftest write-test-test
   (let [test {:history [:a :b :c]
