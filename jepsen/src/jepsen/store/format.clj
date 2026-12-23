@@ -1144,7 +1144,9 @@
                   (write-block-index! handle)))
             ; Write element
             (if (and (< uncompleted-count elements-per-chunk)
-                     (< (.. chunk-writer file-offset-output-stream bytesWritten)
+                     (< (.bytesWritten
+                          ^FileOffsetOutputStream (.file-offset-output-stream
+                                                    chunk-writer))
                         bytes-per-chunk))
               ; Room in this chunk
               (do (append-to-fressian-stream-block! chunk-writer element)
@@ -1182,7 +1184,7 @@
   and IO. Appends to the writer are transferred to the IO thread via a
   queue; the IO thread then writes them to disk. Closing the
   writer blocks until the transfer queue is exhausted."
-  ([handle elements-per-chunk bytes-per-chunk]
+  ([handle ^long elements-per-chunk ^long bytes-per-chunk]
    (big-vector-block-writer! handle (new-block-id! handle)
                              elements-per-chunk
                              bytes-per-chunk))

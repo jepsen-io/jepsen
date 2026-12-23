@@ -313,7 +313,8 @@
             (is (= base-test (read-test)))))
 
         (testing "history"
-          (let [hw (big-vector-block-writer! w @history-id history-chunk-size)
+          (let [hw (big-vector-block-writer! w @history-id history-chunk-size
+                                             big-vector-chunk-bytes)
                 ; Intermediate indices in the history where we check the state
                 first-cut  1
                 second-cut (+ history-chunk-size 1)]
