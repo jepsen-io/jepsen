@@ -38,7 +38,7 @@
                  [org.clojure/data.codec "0.2.1"]]
   :java-source-paths ["src"]
   :javac-options ["--release" "21"]
-  :main jepsen.cli
+  :main ^:skip-aot jepsen.cli
   :plugins [[lein-localrepo "0.5.4"]
             [lein-codox "0.10.8"]
             [jonase/eastwood "0.3.10"]]
