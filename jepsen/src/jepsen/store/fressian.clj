@@ -1,6 +1,11 @@
 (ns jepsen.store.fressian
   "Supports serialization of various Jepsen datatypes via Fressian."
-  (:require [clojure.data.fressian :as fress]
+  (:require [bifurcan-clj [core :as b]
+                          [int-map :as bim]
+                          [list :as bl]
+                          [map :as bm]
+                          [set :as bs]]
+            [clojure.data.fressian :as fress]
             [clojure.java.io :as io]
             [clojure [datafy :refer [datafy]]
                      [walk :as walk]]
@@ -50,12 +55,63 @@
                         (.writeObject w (key e))
                         (.writeObject w (val e))))}
 
-       multiset.core.MultiSet
-       {"multiset" (reify WriteHandler
-                     (write [_ w set]
-                       (.writeTag     w "multiset" 1)
-                       (.writeObject  w (multiset/multiplicities set))))}
+       io.lacuna.bifurcan.IntMap
+       {"io.lacuna.bifurcan.IntMap"
+        (reify WriteHandler
+          (write [_ w m]
+            (.writeTag w "io.lacuna.bifurcan.IntMap" 1)
+            (.writeInt w (b/size m))
+            (let [iter (.iterator ^Iterable m)]
+              (while (.hasNext iter)
+                (let [pair (.next iter)]
+                  (.writeInt w (long (bm/key pair)))
+                  (.writeObject w (bm/value pair)))))))}
 
+
+       io.lacuna.bifurcan.List
+       {"io.lacuna.bifurcan.List"
+        (reify WriteHandler
+          (write [_ w l]
+            (.writeTag w "io.lacuna.bifurcan.List" 1)
+            (.writeInt w (b/size l))
+            (let [iter (.iterator ^Iterable l)]
+              (while (.hasNext iter)
+                (let [x (.next iter)]
+                  (.writeObject w x))))))}
+
+       io.lacuna.bifurcan.Map
+       {"io.lacuna.bifurcan.Map"
+        (reify WriteHandler
+          (write [_ w m]
+            (.writeTag w "io.lacuna.bifurcan.Map" 1)
+            (.writeInt w (b/size m))
+            (let [iter (.iterator ^Iterable m)]
+              (while (.hasNext iter)
+                (let [pair (.next iter)]
+                  (.writeObject w (bm/key pair))
+                  (.writeObject w (bm/value pair)))))))}
+
+       io.lacuna.bifurcan.Set
+       {"io.lacuna.bifurcan.Set"
+        (reify WriteHandler
+          (write [_ w s]
+            (.writeTag w "io.lacuna.bifurcan.Set" 1)
+            (.writeInt w (b/size s))
+            (let [iter (.iterator ^Iterable s)]
+              (while (.hasNext iter)
+                (.writeObject w (.next iter))))))}
+
+       io.lacuna.bifurcan.SortedMap
+       {"io.lacuna.bifurcan.SortedMap"
+        (reify WriteHandler
+          (write [_ w m]
+            (.writeTag w "io.lacuna.bifurcan.SortedMap" 1)
+            (.writeInt w (b/size m))
+            (let [iter (.iterator ^Iterable m)]
+              (while (.hasNext iter)
+                (let [pair (.next iter)]
+                  (.writeObject w (bm/key pair))
+                  (.writeObject w (bm/value pair)))))))}
 
        java.lang.Throwable
        {"throwable" (reify WriteHandler
@@ -90,7 +146,14 @@
                                 (.writeObject w (.process  ^Op op))
                                 (.writeObject w (.f        ^Op op) true)
                                 (.writeObject w (.value    ^Op op))
-                                (.writeObject w (.__extmap ^Op op))))}}
+                                (.writeObject w (.__extmap ^Op op))))}
+
+       multiset.core.MultiSet
+       {"multiset" (reify WriteHandler
+                     (write [_ w set]
+                       (.writeTag     w "multiset" 1)
+                       (.writeObject  w (multiset/multiplicities set))))}}
+
       (merge fress/clojure-write-handlers)))
 
 (def write-handlers
@@ -116,6 +179,72 @@
                                  (read [_ rdr tag component-count]
                                    (assert (= 1 component-count))
                                    (into (sorted-set) (.readObject rdr))))
+
+       "io.lacuna.bifurcan.IntMap"
+       (reify ReadHandler
+         (read [_ rdr tag component-count]
+           (let [n (.readInt rdr)]
+             (if (= 0 n)
+               (bim/int-map)
+               (loop [n n
+                      m (b/linear (bim/int-map))]
+                 (if (= 0 n)
+                   (b/forked m)
+                   (recur (dec n)
+                          (bim/put m (.readInt rdr) (.readObject rdr)))))))))
+
+       "io.lacuna.bifurcan.List"
+       (reify ReadHandler
+         (read [_ rdr tag component-count]
+           (let [n (.readInt rdr)]
+             (if (= 0 n)
+               bl/empty
+               (loop [n n
+                      l (b/linear bl/empty)]
+                 (if (= 0 n)
+                   (b/forked l)
+                   (recur (dec n)
+                          (bl/add-last l (.readObject rdr)))))))))
+
+       "io.lacuna.bifurcan.Map"
+       (reify ReadHandler
+         (read [_ rdr tag component-count]
+           (let [n (.readInt rdr)]
+             (if (= 0 n)
+               bm/empty
+               (loop [n n
+                      m (b/linear bm/empty)]
+                 (if (= 0 n)
+                   (b/forked m)
+                   (recur (dec n)
+                          (bm/put m (.readObject rdr) (.readObject rdr)))))))))
+
+       "io.lacuna.bifurcan.Set"
+       (reify ReadHandler
+         (read [_ rdr tag component-count]
+           (let [n (.readInt rdr)]
+             (if (= 0 n)
+               bs/empty
+               (loop [n n
+                      s (b/linear bs/empty)]
+                 (if (= 0 n)
+                   (b/forked s)
+                   (recur (dec n)
+                          (bs/add s (.readObject rdr)))))))))
+
+       "io.lacuna.bifurcan.SortedMap"
+       (reify ReadHandler
+         (read [_ rdr tag component-count]
+           (let [n (.readInt rdr)]
+             (if (= 0 n)
+               (bm/sorted-map)
+               (loop [n n
+                      m (b/linear (bm/sorted-map))]
+                 (if (= 0 n)
+                   (b/forked m)
+                   (recur (dec n)
+                          (bm/put m (.readObject rdr) (.readObject rdr)))))))))
+
 
        "jepsen.history.Op" (reify ReadHandler
                              (read [_ r tag component-count]

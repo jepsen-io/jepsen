@@ -1,7 +1,11 @@
 (ns jepsen.store-test
   (:refer-clojure :exclude [load test])
   (:use clojure.test)
-  (:require [clojure.data.fressian :as fress]
+  (:require [bifurcan-clj [int-map :as bim]
+                          [list :as bl]
+                          [map :as bm]
+                          [set :as bs]]
+            [clojure.data.fressian :as fress]
             [clojure.string :as str]
             [fipp.edn :refer [pprint]]
             [jepsen [common-test :refer [quiet-logging]]
@@ -51,6 +55,17 @@
                       :ops      [(op {:time 3, :index 4, :process :nemesis, :f
                                       :foo, :value [:hi :there]})]
                       :sorted-map (sorted-map 1 :x 2 :y)
+                      :bifurcan {:set        (bs/from #{1 3})
+                                 :map        (bm/from {:x (bl/from [1 2 3])})
+                                 :sorted-map (bm/sorted-map-from {"a" 2, "b" 1})
+                                 :list       (bl/from ["a" "b"])
+                                 :int-map    (bim/from {1 :x 4 :y})
+                                 :empties    (bs/from
+                                               [bl/empty
+                                                bm/empty
+                                                bs/empty
+                                                (bm/sorted-map)
+                                                (bim/int-map)])}
                       :plot {:nemeses
                              #{{:name "pause pd",
                                 :color "#C5A0E9",
