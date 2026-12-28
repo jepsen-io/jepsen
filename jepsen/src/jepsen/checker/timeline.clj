@@ -204,11 +204,14 @@
                           history
                           test
                           @process-index)))]]]))
+(deftype Checker []
+  checker/Checker
+  (check [this test history opts]
+    (->> (hiccup/html (hiccup test history opts))
+         (spit (store/path! test (:subdirectory opts) "timeline.html")))
+    {:valid? true}))
 
 (defn html
+  "A checker which renders an HTML timeline of the given history."
   []
-  (reify checker/Checker
-    (check [this test history opts]
-      (->> (hiccup/html (hiccup test history opts))
-           (spit (store/path! test (:subdirectory opts) "timeline.html")))
-      {:valid? true})))
+  (Checker.))
