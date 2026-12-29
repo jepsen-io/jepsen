@@ -40,7 +40,6 @@
   :javac-options ["--release" "21"]
   :main ^:skip-aot jepsen.cli
   :plugins [[lein-localrepo "0.5.4"]
-            [lein-codox "0.10.8"]
             [jonase/eastwood "0.3.10"]]
   :jvm-opts ["-Xmx32g"
              "-Djava.awt.headless=true"
