@@ -1,4 +1,4 @@
-(defproject jepsen "0.3.17-SNAPSHOT"
+(defproject jepsen "0.3.17"
   :description "Distributed systems testing framework."
   :url         "https://jepsen.io"
   :scm     {:name "git"
