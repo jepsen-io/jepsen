@@ -1,8 +1,61 @@
 # Change Log
 
+## 0.3.17
+
+This is mainly a bugfix and cleanup release. It fixes a long-standing bug in `jepsen.history` and makes stacktraces from concurrent tasks easier to read. Tests can stream large operations to disk without blowing up. It modernizes the Knossos Linearizability checker for today's OpenJDK and Clojure, removes `jepsen.txn` and `jepsen.charybdefs, and streamlines several minor issues with node roles. The latest version of Elle categorizes anomalies more precisely. It also fixes the Kafka tests, which were broken by a previous release.
+
+### Bugfixes
+
+- `jepsen.history.folds/fuse` correctly propagates reduced values. Folds often implicitly fused together passes, so any reduction over a history that used early returns could theoretically throw. This was a long-standing bug in jepsen.history that I'm pleased to have finally fixed.
+- `store.format` only chunked large vectors (like the history) by the number of elements, not their size in bytes. A test which produced very large operations would write out a chunk of several GB which, although correctly written, could not be deserialized since it exceeded the maximum size of a mapped ByteBuffer. We now limit these chunks on both read and write paths. History chunks are at most 16384 elements *or* about 1 GB, whichever comes first.
+- `tests.kafka` generators no longer explode; they were broken by the introduction of the new append/rw test max-key trackers.
+- `tests.kafka` no longer reports a nonmonotonic poll error when a client assigns itself an existing topic-partition with `:seek-to-beginning?`.
+- `role/restricted-db`, when asked for primary nodes, now returns only those nodes which are present in the test map. This means a generator of, say, coordinator faults will no longer receive *all* primaries, just the coordinator primaries.
+
+### API Changes
+
+- `jepsen.txn` is removed. There were essentially only two users of the library, and both only needed a few functions.
+- `jepsen.charybdefs` is removed. It hasn't been maintained in almost a decade, and nobody seemed to be actively using it.
+- `elle.core/DataExplainer` has a new `priority` function, which custom explainers must implement.
+
+### New Features
+
+- Elle now reports additional anomalies, especially when given non-overlapping models. When asked to verify Strong Serializability, it will try to identify (e.g) g1c-process, rather than only looking for g1c-realtime. This also lets us catch anomalies that would have gone missing when users ask for multiple, non-dominating consistency models, like [:strong-session-snapshot-isolation :strong-read-commited].
+- `store.fressian` now supports Bifurcan lists, maps, and sets, if you'd like to serializze them.
+- `control.util/process-running?`: a new function to tell whether a named process is running.
+- `role/restricted-client-2`: a variant of `restricted-client` which does not remap processes to different nodes. This will replace `restricted-client` later, but I want to allow time for a proper deprecation warning.
+
+### Minor Changes
+
+- `history.task` now throws exceptions with additional stacktrace information. This is a little noisy, but it at least helps you track down the caller when something goes wrong.
+- Jepsen and its dependencies are now generally ready for Clojure 1.13, which broke a few older libraries like Analemma
+- Knossos no longer uses high-scale-lib for its cache, which used some deprecated JVM features. Java.util.concurrent's ConcurrentHashMap is fast now!
+- `nemesis.combined` no longer picks `:majority` or `:minority` for DB faults when too few nodes are available.
+- `control.net-test` no longer relies on aphyr.com's IP address.
+- `client/invoke!` has better docs now.
+- `checker.timeline`'s checker is now a deftype, not a reify.
+- Additional migration to clj-commons' version of Slingshot.
+- Jepsen now lives at the top level of its repository, instead of a subdirectory. RIP the monorepo!
+
+### Dependency Bumps
+
+- clojure 1.12.8
+- elle 0.2.9
+- http-kit 2.9.0
+- jepsen.generator 0.1.10
+- jepsen.history 0.1.10
+- knossos 0.3.18
+- slingshot 0.14.23
+- sshj 0.50.0
+- tools.logging 1.3.2
+
 ## 0.3.16
 
-This release is focused on generators. We have a family of functions for generating random strings, and for filtering random functions. Two new generators allow you to run generators on each node in a test, and to stamp a node field on invocations. Combined nemeses can rotate through mixtures of faults over time. Roles can restrict generators and nemesis packages.
+This release is focused on generators. We have a family of functions for
+generating random strings, and for filtering random functions. Two new
+generators allow you to run generators on each node in a test, and to stamp a
+node field on invocations. Combined nemeses can rotate through mixtures of
+faults over time. Roles can restrict generators and nemesis packages.
 
 ### Bugfixes
 
