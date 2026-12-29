@@ -26,11 +26,8 @@ bench/**
 */store/**
 */report/**
 */timeline.html
-*/resources/datomic/download-key
-*/resources/datomic/riak-transactor.properties
 */.nrepl-port
 .idea
 *.iml
-jepsen/doc
 .eastwood
 docker/docker-compose.yml
