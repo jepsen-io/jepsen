@@ -2,8 +2,7 @@
   :description "Distributed systems testing framework."
   :url         "https://jepsen.io"
   :scm     {:name "git"
-            :url "https://github.com/jepsen-io/jepsen/"
-            :dir ".."}
+            :url "https://github.com/jepsen-io/jepsen/"}
   :license {:name "Eclipse Public License"
             :url  "http://www.eclipse.org/legal/epl-v10.html"}
   :dependencies [[clojure.java-time "1.4.3"]
@@ -58,9 +57,6 @@
                    :perf        :perf
                    :logging     :logging
                    :integration :integration}
-  :codox {:output-path "doc/"
-          :source-uri "https://github.com/jepsen-io/jepsen/blob/v{version}/jepsen/{filepath}#L{line}"
-          :metadata {:doc/format :markdown}}
   :profiles {:uberjar {:aot :all}
              :dev {; experimenting with faster startup
                    ;:aot [jepsen.core]
@@ -69,4 +65,5 @@
                                   [com.gfredericks/test.chuck "0.2.15"]]
                    :jvm-opts ["-Xmx32g"
                               "-server"
-                              "-XX:-OmitStackTraceInFastThrow"]}})
+                              ;"-XX:-OmitStackTraceInFastThrow"
+                              ]}})
