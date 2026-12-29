@@ -11,21 +11,21 @@
                   :exclusions [org.clj-commons/primitive-math
                                potemkin
                                riddley]]
-                 [org.clojure/clojure "1.12.7"]
+                 [org.clojure/clojure "1.12.8"]
                  [org.clojure/data.fressian "1.1.1"]
                  [org.clojure/data.generators "1.1.1"]
                  [org.clojure/tools.logging "1.3.2"]
                  [org.clojure/tools.cli "1.4.256"]
                  [spootnik/unilog "0.7.32"
                   :exclusions [org.slf4j/slf4j-api]]
-                 [elle "0.2.9-SNAPSHOT"]
-                 [io.jepsen/generator "0.1.9"]
-                 [knossos "0.3.18-SNAPSHOT"]
+                 [elle "0.2.9"]
+                 [io.jepsen/generator "0.1.10"]
+                 [knossos "0.3.18"]
                  [clj-ssh "0.5.14"]
                  [gnuplot "0.1.3"]
-                 [http-kit "2.8.1"]
+                 [http-kit "2.9.0"]
                  [ring "1.15.6"]
-                 [com.hierynomus/sshj "0.41.2"
+                 [com.hierynomus/sshj "0.50.0"
                   :exclusions [org.slf4j/slf4j-api
                                org.bouncycastle/bcutil-jdk18on]]
                  [com.jcraft/jsch.agentproxy.connector-factory "0.0.9"]
@@ -33,7 +33,7 @@
                   :exclusions [net.schmizz/sshj]]
                  [org.bouncycastle/bcprov-jdk15on "1.70"]
                  [hiccup "2.0.0"]
-                 [org.clj-commons/slingshot "0.13.0"]
+                 [org.clj-commons/slingshot "0.14.23"]
                  [org.clojure/data.codec "0.2.1"]]
   :java-source-paths ["src"]
   :javac-options ["--release" "21"]
