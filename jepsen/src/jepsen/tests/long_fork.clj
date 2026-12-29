@@ -92,7 +92,6 @@
                     [history :as h]
                     [random :as rand]
                     [util]]
-            [jepsen.txn.micro-op :as mop]
             [clj-commons.slingshot :refer [try+ throw+]]))
 
 (defn group-for
@@ -227,13 +226,13 @@
 (defn read-txn?
   "Is this transaction a pure read txn?"
   [txn]
-  (every? mop/read? txn))
+  (every? (comp #{:r} first) txn))
 
 (defn write-txn?
   "Is this a pure write transaction?"
   [txn]
   (and (= 1 (count txn))
-       (mop/write? (first txn))))
+       (= :w (first (first txn)))))
 
 (defn legal-txn?
   "Checks to ensure a txn is legal."
@@ -244,7 +243,7 @@
 (defn op-read-keys
   "Given a read op, returns the set of keys read."
   [op]
-  (->> op :value (map mop/key) set))
+  (->> op :value (map second) set))
 
 (defn groups
   "Given a group size n, and a set of read ops, partitions those read
@@ -295,19 +294,24 @@
        h/oks
        (h/filter (comp read-txn? :value))))
 
+(defn mop-value
+  "Returns the value of a mop."
+  [[_ _ v]]
+  v)
+
 (defn early-reads
   "Given a set of read txns finds those that are too early to tell us anything;
   e.g. all nil"
   [reads]
   (->> (map :value reads)
-       (remove (partial some mop/value))))
+       (remove (partial some mop-value))))
 
 (defn late-reads
   "Given a set of read txns, finds those that are too late to tell us anything;
   e.g. all 1."
   [reads]
   (->> (map :value reads)
-       (filter (partial every? mop/value))))
+       (filter (partial every? mop-value))))
 
 (defn checker
   "Takes a group size n, and a history of :txn transactions. Verifies that no

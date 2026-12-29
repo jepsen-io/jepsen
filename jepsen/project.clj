@@ -20,7 +20,6 @@
                   :exclusions [org.slf4j/slf4j-api]]
                  [elle "0.2.9-SNAPSHOT"]
                  [io.jepsen/generator "0.1.9"]
-                 [jepsen.txn "0.1.3"]
                  [knossos "0.3.18-SNAPSHOT"]
                  [clj-ssh "0.5.14"]
                  [gnuplot "0.1.3"]
